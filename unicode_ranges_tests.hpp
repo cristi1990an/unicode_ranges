@@ -63,6 +63,13 @@ UTF8_RANGES_TEST_NOINLINE inline void utf8_ranges_test_assert(
 #else
 #define UTF8_RANGES_ENABLE_CONSTEXPR_STRINGS 1
 #endif
+#if defined(_MSC_VER) && _MSC_VER == 1952
+// MSVC 19.52 mis-evaluates constexpr normalization that allocates strings.
+// Keep these checks running at runtime for this toolset instead.
+#define UTF8_RANGES_ENABLE_CONSTEXPR_NORMALIZATION_ASSERTS 0
+#else
+#define UTF8_RANGES_ENABLE_CONSTEXPR_NORMALIZATION_ASSERTS UTF8_RANGES_ENABLE_CONSTEXPR_STRINGS
+#endif
 
 namespace unicode_ranges_test_details
 {
@@ -3580,7 +3587,7 @@ UTF8_RANGES_TEST_OPTNONE UTF8_RANGES_TEST_NOINLINE inline void run_unicode_range
 			&& !text.grapheme_substr(1, 2).has_value()
 			&& !text.grapheme_substr(2, 6).has_value();
 	}());
-#if UTF8_RANGES_ENABLE_CONSTEXPR_STRINGS
+#if UTF8_RANGES_ENABLE_CONSTEXPR_NORMALIZATION_ASSERTS
 	static_assert(u8"\u00E9"_utf8_sv.to_nfd() == u8"e\u0301"_utf8_sv);
 	static_assert(u8"e\u0301"_utf8_sv.to_nfc() == u8"\u00E9"_utf8_sv);
 	static_assert(u8"Caf\u00E9 \u00C5ngstr\u00F6m \U0001F642"_utf8_sv.to_nfc() == u8"Caf\u00E9 \u00C5ngstr\u00F6m \U0001F642"_utf8_sv);
@@ -3663,14 +3670,13 @@ UTF8_RANGES_TEST_OPTNONE UTF8_RANGES_TEST_NOINLINE inline void run_unicode_range
 	static_assert(u8"Cafe"_utf8_sv.compare_ignore_case(u8"cafg"_utf8_sv) == std::weak_ordering::less);
 	static_assert(!u8"\u00E9"_utf8_sv.eq_ignore_case(u8"e\u0301"_utf8_sv));
 	static_assert(u8"\u00E9"_utf8_sv.compare_ignore_case(u8"e\u0301"_utf8_sv) == std::weak_ordering::greater);
-#if UTF8_RANGES_ENABLE_CONSTEXPR_STRINGS
+#if UTF8_RANGES_ENABLE_CONSTEXPR_NORMALIZATION_ASSERTS
 	static_assert(u"\u00E9"_utf16_sv.to_nfd() == u"e\u0301"_utf16_sv);
 	static_assert(u"e\u0301"_utf16_sv.to_nfc() == u"\u00E9"_utf16_sv);
 	static_assert(u"Caf\u00E9 \u00C5ngstr\u00F6m \U0001F642"_utf16_sv.to_nfc() == u"Caf\u00E9 \u00C5ngstr\u00F6m \U0001F642"_utf16_sv);
 	static_assert(u"\uFF21"_utf16_sv.to_nfkc() == u"A"_utf16_sv);
 	static_assert(u"\u00E9"_utf16_sv.is_nfc());
 	static_assert(u"e\u0301"_utf16_sv.is_nfd());
-	static_assert(u"Straße"_utf16_sv.case_fold() == u"strasse"_utf16_sv);
 #else
 	UTF8_RANGES_TEST_ASSERT(u"\u00E9"_utf16_sv.to_nfd() == u"e\u0301"_utf16_sv);
 	UTF8_RANGES_TEST_ASSERT(u"e\u0301"_utf16_sv.to_nfc() == u"\u00E9"_utf16_sv);
@@ -3678,6 +3684,11 @@ UTF8_RANGES_TEST_OPTNONE UTF8_RANGES_TEST_NOINLINE inline void run_unicode_range
 	UTF8_RANGES_TEST_ASSERT(u"\uFF21"_utf16_sv.to_nfkc() == u"A"_utf16_sv);
 	UTF8_RANGES_TEST_ASSERT(u"\u00E9"_utf16_sv.is_nfc());
 	UTF8_RANGES_TEST_ASSERT(u"e\u0301"_utf16_sv.is_nfd());
+#endif
+
+#if UTF8_RANGES_ENABLE_CONSTEXPR_STRINGS
+	static_assert(u"Straße"_utf16_sv.case_fold() == u"strasse"_utf16_sv);
+#else
 	UTF8_RANGES_TEST_ASSERT(u"StraÃŸe"_utf16_sv.case_fold() == u"strasse"_utf16_sv);
 #endif
 	static_assert(std::same_as<decltype(u""_utf16_sv.compare_ignore_case(u""_utf16_sv)), std::weak_ordering>);
